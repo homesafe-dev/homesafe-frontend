@@ -1,15 +1,35 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { FiX } from 'react-icons/fi';
 import walletApi from '../../api/walletApi';
 import CodeBoxesInput from './CodeBoxesInput';
 import { getErrorMessage } from '../../utils/errorUtils';
 import { formatNgnCurrency } from '../../utils/formatCurrency';
 
+export interface TransferRecipientPick {
+  handle: string; // username or email, sent as `recipient`
+  name: string;
+}
+
 interface WalletTransferModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: () => void;
+  /** Prefilled when the user taps a person in the Send money row */
+  initialRecipient?: TransferRecipientPick | null;
+  /** KYC page for this role, linked when the bank-account (Tier 2) check fails */
+  kycPath?: string;
 }
+
+/** The API marks KYC refusals with a `kyc` error key */
+const isKycError = (err: unknown): boolean => {
+  const data = (err as { response?: { data?: Record<string, unknown> } })
+    ?.response?.data;
+  const bag = (data?.errors ?? data?.data) as
+    | Record<string, unknown>
+    | undefined;
+  return !!bag && typeof bag === 'object' && 'kyc' in bag;
+};
 
 type Step = 'details' | 'code';
 
@@ -21,6 +41,8 @@ const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
+  initialRecipient,
+  kycPath,
 }) => {
   const [step, setStep] = useState<Step>('details');
   const [recipient, setRecipient] = useState('');
@@ -30,6 +52,16 @@ const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [kycBlocked, setKycBlocked] = useState(false);
+  const [confirmedName, setConfirmedName] = useState<string | null>(null);
+  const [confirmedUsername, setConfirmedUsername] = useState<string | null>(
+    null
+  );
+
+  // Tapping a person in the Send money row opens the form with them filled in
+  useEffect(() => {
+    if (isOpen && initialRecipient) setRecipient(initialRecipient.handle);
+  }, [isOpen, initialRecipient]);
 
   if (!isOpen) return null;
 
@@ -43,6 +75,9 @@ const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
     setCodeHint('');
     setError(null);
     setSuccess(null);
+    setKycBlocked(false);
+    setConfirmedName(null);
+    setConfirmedUsername(null);
   };
 
   const handleClose = () => {
@@ -53,8 +88,9 @@ const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
 
   const requestCode = async () => {
     setError(null);
+    setKycBlocked(false);
     if (!recipient.trim()) {
-      setError('Enter the recipient email or username.');
+      setError('Enter the recipient username or email.');
       return;
     }
     if (!amount || Number.isNaN(amountValue) || amountValue <= 0) {
@@ -72,6 +108,8 @@ const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
         recipient.trim(),
         amountValue
       );
+      setConfirmedName(res.data?.recipient?.name ?? null);
+      setConfirmedUsername(res.data?.recipient?.username ?? null);
       setCodeHint(
         res.data?.method === 'authenticator'
           ? 'Enter the 6-digit code from your authenticator app.'
@@ -80,6 +118,7 @@ const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
       setCode('');
       setStep('code');
     } catch (err) {
+      setKycBlocked(isKycError(err));
       setError(getErrorMessage(err));
     } finally {
       setIsLoading(false);
@@ -107,6 +146,7 @@ const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
         setError(res?.message || 'Transfer failed.');
       }
     } catch (err) {
+      setKycBlocked(isKycError(err));
       setError(getErrorMessage(err));
     } finally {
       setIsLoading(false);
@@ -141,6 +181,15 @@ const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
               className="mb-4 p-3 bg-red-100 text-red-700 rounded-md text-sm"
             >
               {error}
+              {kycBlocked && kycPath && (
+                <Link
+                  to={kycPath}
+                  onClick={handleClose}
+                  className="block mt-2 font-semibold text-[#174B35] underline"
+                >
+                  Add bank account →
+                </Link>
+              )}
             </div>
           )}
           {success && (
@@ -159,13 +208,13 @@ const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
                   htmlFor="transfer-recipient"
                   className="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
                 >
-                  Recipient email or username
+                  Username or email
                 </label>
                 <input
                   id="transfer-recipient"
                   type="text"
                   autoComplete="off"
-                  placeholder="name@example.com"
+                  placeholder="e.g. ada_okafor or name@example.com"
                   className={inputClass}
                   value={recipient}
                   onChange={(e) => setRecipient(e.target.value)}
@@ -205,7 +254,8 @@ const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
             <>
               <p className="text-gray-600 dark:text-gray-400 mb-2 text-sm sm:text-base">
                 Sending <strong>{formatNgnCurrency(amountValue)}</strong> to{' '}
-                <strong>{recipient.trim()}</strong>.
+                <strong>{confirmedName ?? recipient.trim()}</strong>
+                {confirmedUsername ? ` (@${confirmedUsername})` : ''}.
               </p>
               <p className="text-gray-600 dark:text-gray-400 mb-4 text-sm">
                 {codeHint}

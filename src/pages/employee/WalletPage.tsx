@@ -11,13 +11,15 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  Send,
   Wallet,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import WithdrawModal from '../../components/Employer/WithdrawModal';
-import WalletTransferModal from '../../components/common/WalletTransferModal';
+import WalletTransferModal, {
+  TransferRecipientPick,
+} from '../../components/common/WalletTransferModal';
+import SendMoneyRow from '../../components/common/SendMoneyRow';
 import walletApi from '../../api/walletApi';
 import { WalletTransaction } from '../../types/wallet';
 import {
@@ -31,6 +33,8 @@ const WalletPage: React.FC = () => {
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   // Bumped after a transfer so the transaction list reloads
   const [reloadKey, setReloadKey] = useState(0);
+  const [transferPick, setTransferPick] =
+    useState<TransferRecipientPick | null>(null);
   const [walletBalance, setWalletBalance] = useState<string>('0.00');
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
   const [filteredTransactions, setFilteredTransactions] = useState<
@@ -280,14 +284,6 @@ const WalletPage: React.FC = () => {
                 <Wallet className="w-4 h-4 shrink-0" />
                 <span>Withdraw</span>
               </button>
-              <button
-                type="button"
-                className="w-full sm:w-auto bg-white/15 hover:bg-white/25 text-white border border-white/40 px-4 py-2.5 rounded-md flex items-center justify-center gap-2 text-sm font-medium transition-colors"
-                onClick={() => setIsTransferModalOpen(true)}
-              >
-                <Send className="w-4 h-4 shrink-0" />
-                <span>Send</span>
-              </button>
             </div>
           </div>
         </div>
@@ -342,6 +338,15 @@ const WalletPage: React.FC = () => {
       </div>
 
       {/* Transaction History */}
+      <SendMoneyRow
+        kycPath="/employee/kyc"
+        refreshKey={reloadKey}
+        onSend={(pick) => {
+          setTransferPick(pick);
+          setIsTransferModalOpen(true);
+        }}
+      />
+
       <div className="bg-surface rounded-lg shadow-sm border border-border-default">
         <div className="px-4 sm:px-6 pt-6 pb-4 border-b border-border-default">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-4 gap-4">
@@ -626,7 +631,12 @@ const WalletPage: React.FC = () => {
 
       <WalletTransferModal
         isOpen={isTransferModalOpen}
-        onClose={() => setIsTransferModalOpen(false)}
+        initialRecipient={transferPick}
+        kycPath="/employee/kyc"
+        onClose={() => {
+          setIsTransferModalOpen(false);
+          setTransferPick(null);
+        }}
         onSuccess={() => {
           refreshWalletData();
           setReloadKey((k) => k + 1);

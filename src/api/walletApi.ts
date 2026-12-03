@@ -9,6 +9,7 @@ const WALLET_ENDPOINTS = {
   INITIALIZE_WITHDRAWAL: '/wallet/initialize-withdrawal',
   TRANSFER: '/wallet/transfer',
   TRANSFER_CODE: '/wallet/transfer/code',
+  TRANSFER_RECIPIENTS: '/wallet/transfer/recipients',
   INITIALIZE_PAYMENT: 'wallet/initialize-payment',
   VERIFY_PAYMENT: '/wallet/verify-payment',
 };
@@ -127,7 +128,29 @@ const walletApi = {
     return response.data as {
       status: boolean;
       message: string;
-      data: { method: 'email' | 'authenticator'; expires_in_seconds?: number };
+      data: {
+        method: 'email' | 'authenticator';
+        expires_in_seconds?: number;
+        recipient?: { name: string; username: string | null };
+      };
+    };
+  },
+
+  /** People for the Send money row: recent recipients, then (employers) staff */
+  getTransferRecipients: async () => {
+    const response = await axiosInstance.get(
+      WALLET_ENDPOINTS.TRANSFER_RECIPIENTS
+    );
+    return response.data as {
+      status: boolean;
+      data: Array<{
+        id: number;
+        name: string;
+        username: string | null;
+        handle: string;
+        avatar: string | null;
+        kind: 'recent' | 'staff';
+      }>;
     };
   },
 
