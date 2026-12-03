@@ -18,7 +18,11 @@ export const getErrorMessage = (error: unknown): string => {
 
     // Check for response data message
     if (apiError.response?.data?.message) {
-      return apiError.response.data.message;
+      // Laravel appends "(and N more error(s))" to validation messages
+      return String(apiError.response.data.message).replace(
+        /\s*\(and \d+ more errors?\)$/,
+        ''
+      );
     }
 
     // Check for response status text
