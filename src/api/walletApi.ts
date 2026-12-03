@@ -8,6 +8,7 @@ const WALLET_ENDPOINTS = {
   WITHDRAW: '/wallet/withdraw',
   INITIALIZE_WITHDRAWAL: '/wallet/initialize-withdrawal',
   TRANSFER: '/wallet/transfer',
+  TRANSFER_CODE: '/wallet/transfer/code',
   INITIALIZE_PAYMENT: 'wallet/initialize-payment',
   VERIFY_PAYMENT: '/wallet/verify-payment',
 };
@@ -115,21 +116,29 @@ const walletApi = {
   },
 
   /**
-   * Transfer to another user
-   * @param amount - Amount to transfer
-   * @param recipientEmail - Email of the recipient
-   * @param description - Description of the transfer
-   * @returns Promise with the API response
+   * Step 1 of a wallet transfer: emails a code (or tells the user to use
+   * their authenticator app). The code is tied to this recipient + amount.
    */
-  transfer: async (
-    amount: number,
-    recipientEmail: string,
-    description: string
-  ) => {
-    const response = await axiosInstance.post(WALLET_ENDPOINTS.TRANSFER, {
+  requestTransferCode: async (recipient: string, amount: number) => {
+    const response = await axiosInstance.post(WALLET_ENDPOINTS.TRANSFER_CODE, {
+      recipient,
       amount,
-      recipient_email: recipientEmail,
-      description,
+    });
+    return response.data as {
+      status: boolean;
+      message: string;
+      data: { method: 'email' | 'authenticator'; expires_in_seconds?: number };
+    };
+  },
+
+  /**
+   * Step 2: send money with the code from step 1.
+   */
+  transfer: async (recipient: string, amount: number, code: string) => {
+    const response = await axiosInstance.post(WALLET_ENDPOINTS.TRANSFER, {
+      recipient,
+      amount,
+      code,
     });
     return response.data;
   },

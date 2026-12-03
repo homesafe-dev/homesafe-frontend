@@ -12,10 +12,12 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  Send,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import WithdrawModal from '../../components/Employer/WithdrawModal';
+import WalletTransferModal from '../../components/common/WalletTransferModal';
 import walletApi from '../../api/walletApi';
 import { WalletTransaction } from '../../types/wallet';
 import {
@@ -26,6 +28,9 @@ import {
 const WalletPage: React.FC = () => {
   const [showBalance, setShowBalance] = useState(true);
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  // Bumped after a transfer so the transaction list reloads
+  const [reloadKey, setReloadKey] = useState(0);
   const [walletBalance, setWalletBalance] = useState<string>('0.00');
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
   const [filteredTransactions, setFilteredTransactions] = useState<
@@ -152,7 +157,7 @@ const WalletPage: React.FC = () => {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [reloadKey]);
 
   const getStatusColor = (status: string) => {
     const statusLower = status.toLowerCase();
@@ -287,6 +292,14 @@ const WalletPage: React.FC = () => {
               >
                 <Wallet className="w-4 h-4 shrink-0" />
                 <span>Withdraw</span>
+              </button>
+              <button
+                type="button"
+                className="w-full sm:w-auto bg-white/15 hover:bg-white/25 text-white border border-white/40 px-4 py-2.5 rounded-md flex items-center justify-center gap-2 text-sm font-medium transition-colors"
+                onClick={() => setIsTransferModalOpen(true)}
+              >
+                <Send className="w-4 h-4 shrink-0" />
+                <span>Send</span>
               </button>
             </div>
           </div>
@@ -623,6 +636,14 @@ const WalletPage: React.FC = () => {
           )}
         </div>
       </div>
+      <WalletTransferModal
+        isOpen={isTransferModalOpen}
+        onClose={() => setIsTransferModalOpen(false)}
+        onSuccess={() => {
+          refreshWalletData();
+          setReloadKey((k) => k + 1);
+        }}
+      />
       <WithdrawModal
         isOpen={isWithdrawModalOpen}
         onClose={handleCloseWithdrawModal}

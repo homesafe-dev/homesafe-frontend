@@ -18,6 +18,7 @@ import adminApi from '../../api/adminApi';
 import adminSettingsApi from '../../api/adminSettingsApi';
 import { format } from 'date-fns';
 import Avatar from '../../components/common/Avatar';
+import WalletTransferLimitsCard from '../../components/admin/WalletTransferLimitsCard';
 import Toast from '../../components/common/Toast';
 
 interface Admin {
@@ -250,6 +251,8 @@ const AdminSettings: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <WalletTransferLimitsCard />
 
       {/* Main Content */}
       <div className="bg-surface rounded-lg shadow-sm border border-border-default dark:border-gray-700">
